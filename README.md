@@ -2,69 +2,6 @@
 
 A framework for evaluating multi-turn LLM conversations with support for text, realtime audio, and speech-to-speech models.
 
-The two benchmarks here in this public repo are:
-
-- `aiwf_long_context` - older long-context benchmark described [here](https://post-training.aitinkerers.org/p/your-conversation-is-out-of-distribution)
-- `aiwf_medium_context` - newer medium-context benchmark
-
-## aiwf_medium_context results summary for selected models
-
-Text mode models:
-
-| Model | Pass Rate | Turn Pass | Tool Use | Instruction | KB Ground | TTFT Med | TTFT P95 | TTFT Max |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| claude-sonnet-4-6 | 100.0% | 300/300 | 300/300 | 300/300 | 300/300 | 850ms | 4126ms | 9396ms |
-| gemini-3-flash-preview | 100.0% | 300/300 | 300/300 | 300/300 | 300/300 | 1107ms | 1599ms | 2781ms |
-| claude-haiku-4-5 | 98.0% | 294/300 | 298/300 | 294/300 | 300/300 | 637ms | 1615ms | 3152ms |
-| gpt-5.1 | 98.0% | 294/300 | 294/300 | 294/300 | 300/300 | 739ms | 1492ms | 4244ms |
-| gpt-4.1 | 96.3% | 289/300 | 289/300 | 290/300 | 300/300 | 536ms | 1771ms | 5056ms |
-| gpt-4o | 94.7% | 284/300 | 291/300 | 285/300 | 299/300 | 546ms | 1369ms | 4897ms |
-| nemotron-3-nano-30b | 92.3% | 277/300 | 287/300 | 281/300 | 295/300 | 745ms | 920ms | 6679ms |
-| gemini-2.5-flash | 89.7% | 269/300 | 274/300 | 269/300 | 300/300 | 597ms | 1137ms | 2313ms |
-| gpt-5.2 | 89.3% | 268/300 | 270/300 | 268/300 | 298/300 | 624ms | 1171ms | 2509ms |
-| gpt-oss-120b (groq) | 86.3% | 259/300 | 272/300 | 261/300 | 298/300 | 98ms | 217ms | 2117ms |
-| gpt-5-mini | 83.7% | 251/300 | 258/300 | 251/300 | 297/300 | 682ms | 1132ms | 1904ms |
-| gpt-4o-mini | 82.7% | 248/300 | 269/300 | 259/300 | 293/300 | 553ms | 1947ms | 6497ms |
-
-Each conversation in this benchmark is 30 turns. The scores above are aggregated across 10 runs for each model. **Turn Pass** is the number of turns where all three judged dimensions pass on the same turn (`tool_use_correct && instruction_following && kb_grounding`). **Pass Rate** is `Turn Pass / total_turns`.
-
-TTFT is the latency reported by the Pipecat service for each model from request to first token/byte of model output. An optimized speech-to-speech pipeline with typical network latencies should be able to achieve a total voice-to-voice latency of approximately LLM TTFT + 500ms. In general, a model with TTFT above ~700ms is too slow for most voice agent use cases.
-
-Speech-to-speech models:
-
-| Model             | Tool Use    | Instruction | KB Ground      | Turn Ok    | Pass Rate    | Non-Tool V2V Med  | Non-Tool V2V Max  | Tool V2V Mean   | Silence Pad Mean |
-|-------------------|-------------|-------------|----------|------------|--------------|-------------------|-------------------|--------------|----------------|
-| ultravox-v0.7     | 293/300 | 294/300     | 298/300  | 300/300 |   97.7%  | 864ms         |  1888ms       | 2406ms     | 82ms         |
-| gpt-realtime      | 271/300 | 260/300     | 300/300  | 296/300 |   86.7%  | 1536ms        |  4672ms       | 2199ms     | 341ms        |
-| gemini-live       | 258/300 | 261/300     | 293/300  | 278/300 |   86.0%  | 2624ms        | 30000ms       | 4082ms     | 90ms         |
-| nova-2-sonic      | 278/300 | 265/300     | 296/300  | *       |   *      | 1280ms        |  3232ms       | 1689ms     | 79ms         |
-| grok-realtime     | 267/300 | 275/300     | 295/300  | *       |   *      | 1184ms        |  2016ms       | 1472ms     | 478ms        |
-
-For speech-to-speech models, we measure voice-to-voice latency by analyzing the conversation recording. We measure the overall time from the end of the user's speech to the beginning of the model's speech response. This latency is different from the TTFB reported by the Pipecat service for these models, because all of these models were tested in server-side VAD mode (the server-side turn delay is opaque to the Pipecat pipeline), and all of the models send initial silence bytes before actual speech audio. (Text-to-speech models do this, too. The initial silence segments are typically between 150ms and 250ms for standalone TTS models.)
-
-We also include a "Turn Ok" column for these models, which counts how often the model does not respond at all when we expect it or responds with control characters, API refusals, or generic errors.
-
-The API for Grok is currently not production ready. Grok often enters into an unrecoverable state during a session.
-
-The Nova 2 Sonic model performs very well on instruction following and tool calling but has a high rate of safety refusals for normal content. It also has a connection limit of 8 minutes. Fixes for both of these issues are in flight from AWS.
-
-### Sample Recordings
-
-Listen to full 30-turn benchmark conversations from each speech-to-speech model:
-
-| Model         | Recording                                      |
-|---------------|------------------------------------------------|
-| Ultravox v0.7 | [ultravox-v0.7.mp3](samples/ultravox-v0.7.mp3) |
-| GPT Realtime  | [gpt-realtime.mp3](samples/gpt-realtime.mp3)   |
-| Grok Realtime | [grok-realtime.mp3](samples/grok-realtime.mp3) |
-| Gemini Live   | [gemini-live.mp3](samples/gemini-live.mp3)     |
-| Nova 2 Sonic  | [nova-2-sonic.mp3](samples/nova-2-sonic.mp3)   |
-
-In the recordings, the left channel is the user's speech and the right channel is the model's speech. You'll hear a small audio tag (a short beep) at the start of each model speech segment. The benchmarking code adds this audio tag to make it easier to double-check track alignment and to provide a visual indicator of segment start for manually inspecting the recordings.
-
-![Visually inspecting silence padding by looking at the audio waveform](samples/silence-padding-measurement.png)
-
-*Visually inspecting silence padding by looking at the audio waveform. Here we're using the [Descript](https://descript.com/) editor.*
 
 ## Quick Start
 
